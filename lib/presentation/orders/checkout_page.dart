@@ -19,6 +19,7 @@ import 'package:xurmo/core/constants/app_pricing.dart';
 import 'package:xurmo/core/localization/app_strings.dart';
 import 'package:xurmo/core/utils/haptics.dart';
 import 'package:xurmo/core/utils/money.dart';
+import 'package:flutter/services.dart';
 
 class CheckoutPage extends StatefulWidget {
   /// Injected by tests; production uses the device store.
@@ -92,7 +93,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
       _saveSwitchTouched = false;
       _saveLabel = address.label;
       if (address.phone.isNotEmpty && _phoneController.text.trim().isEmpty) {
-        _phoneController.text = address.phone;
+        final phone = normalizePhone(address.phone);
+        if (phone != null && phone.startsWith('+998') && phone.length == 13) {
+          _phoneController.text = phone.substring(4);
+        }
       }
     });
   }
@@ -142,7 +146,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       address: address,
       latitude: _location?.latitude,
       longitude: _location?.longitude,
-      phone: _phoneController.text.trim(),
+      phone: '+998${_phoneController.text}',
       lastUsedAt: now,
     ));
     if (!mounted) return;
@@ -249,7 +253,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         'address': _addressController.text,
         if (_location != null)
           'location': GeoPoint(_location!.latitude, _location!.longitude),
-        'phone': _phoneController.text,
+        'phone': '+998${_phoneController.text}',
         'notes': _notesController.text,
         'status': 'pending',
         'createdAt': FieldValue.serverTimestamp(),
@@ -417,6 +421,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _addressController,
+                keyboardType: TextInputType.streetAddress,
+                textInputAction: TextInputAction.next,
+                onTapOutside: (_) => FocusScope.of(context).unfocus(),
                 decoration: InputDecoration(
                   hintText: 'Or type your address, apartment, entrance',
                   hintStyle: TextStyle(color: AppColors.textSecondary),
@@ -487,11 +494,25 @@ class _CheckoutPageState extends State<CheckoutPage> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _phoneController,
-                keyboardType: TextInputType.phone,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.next,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(9),
+                ],
+                onTapOutside: (_) => FocusScope.of(context).unfocus(),
                 decoration: InputDecoration(
-                  hintText: context.tr('phone_hint'),
+                  hintText: '90 123 45 67',
+                  prefixIcon: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    child: Center(widthFactor: 1, child: Text('+998')),
+                  ),
                   hintStyle: TextStyle(color: AppColors.textSecondary),
-                  prefixIcon: const Icon(CupertinoIcons.phone_fill),
+                  hintText: '90 123 45 67',
+                  prefixIcon: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    child: Center(widthFactor: 1, child: Text('+998')),
+                  ),
                   filled: true,
                   fillColor: AppColors.surface,
                   border: OutlineInputBorder(
@@ -516,7 +537,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   ),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 ),
-                validator: (v) => v?.isEmpty ?? true ? 'Phone number is required' : null,
+                validator: (value) =>
+                value?.length == 9 ? null : 'Enter 9 digits after +998',
               ),
               const SizedBox(height: 20),
 
@@ -524,6 +546,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _notesController,
+                keyboardType: TextInputType.streetAddress,
+                textInputAction: TextInputAction.next,
+                onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                keyboardType: TextInputType.streetAddress,
+                textInputAction: TextInputAction.next,
+                onTapOutside: (_) => FocusScope.of(context).unfocus(),
                 decoration: InputDecoration(
                   hintText: context.tr('notes_hint'),
                   hintStyle: TextStyle(color: AppColors.textSecondary),
