@@ -10,6 +10,25 @@ IPA.
 
 ## Unreleased
 
+## 1.1.0+5 — 2026-12-01
+
+### Changed
+
+- The dish detail page is redesigned. The photo is taller, stretches on
+  overscroll and sits under a soft top scrim, with round back and favorite
+  buttons floating over it; the content rises over the photo as a rounded
+  sheet. Category, region and rating show as pills under the name, the price
+  sits in a tinted tag, and sections get an accent bar, with an ingredient
+  count beside "Ingredients". Ingredient chips are rounded with a check mark.
+- The detail page's bar collapses into a plain toolbar that shows the dish
+  name, and the status bar icons switch from light to dark to match.
+- "Add to Basket" is a gradient button with a basket icon, and once the dish
+  is in the basket a quantity stepper appears beside it.
+
+### Added
+
+- The dish can be added to or removed from favorites from the detail page.
+
 ## 1.1.0+1 — 2026-12-01
 
 ### Fixed
@@ -42,7 +61,7 @@ IPA.
   shared controller attached to several lists at once and tripped Flutter's
   "attached to multiple scroll views" assertion.
 
-## 1.0.0+1 — 2026-11-24
+## 1.0.0+1 — 2025-12-01
 
 First release: a Flutter food-ordering app for an Uzbek market, with a Firebase
 backend and prices in sum.
