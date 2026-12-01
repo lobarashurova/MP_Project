@@ -12,8 +12,11 @@ import 'package:xurmo/presentation/home/widgets/meal_card.dart';
 import 'package:xurmo/presentation/home/widgets/meal_card_shimmer.dart';
 import 'package:xurmo/presentation/home/widgets/search_bar_widget.dart';
 import 'package:xurmo/presentation/home/category_page.dart';
+
 import '../favorites/provider/favorites_provider.dart';
+
 import 'package:xurmo/data/models/meal_model.dart';
+
 import './product_detail_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -27,6 +30,8 @@ class _HomePageState extends State<HomePage> {
   late ItemScrollController _itemScrollController;
   late ItemPositionsListener _itemPositionsListener;
   bool _isBarSticky = false;
+  static const _categoryBarIndex = 3;
+  static const _firstMealIndex = 4;
 
   @override
   void initState() {
@@ -36,37 +41,40 @@ class _HomePageState extends State<HomePage> {
     _itemPositionsListener.itemPositions.addListener(_onScroll);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<HomeProvider>().loadMeals();
       context.read<FavoritesProvider>().loadFavorites();
     });
   }
 
   void _onScroll() {
-    if (_itemPositionsListener.itemPositions.value.isEmpty) return;
+    if (!mounted) return;
+    // The listener also reports cached/offscreen items, in no guaranteed order.
+    final positions =
+        _itemPositionsListener.itemPositions.value
+            .where(
+              (item) => item.itemTrailingEdge > 0 && item.itemLeadingEdge < 1,
+            )
+            .toList()
+          ..sort((a, b) => a.index.compareTo(b.index));
+    if (positions.isEmpty) return;
 
-    final provider = context.read<HomeProvider>();
-    final visibleIndices = _itemPositionsListener.itemPositions.value
-        .map((e) => e.index)
-        .toList();
-    final firstVisibleIndex = visibleIndices.isNotEmpty ? visibleIndices.first : 0;
-
-    final isCategoryBarVisible = visibleIndices.contains(5);
-    if (_isBarSticky != !isCategoryBarVisible) {
-      setState(() {
-        _isBarSticky = !isCategoryBarVisible;
-      });
+    final first = positions.first;
+    final isBarSticky =
+        first.index > _categoryBarIndex ||
+        (first.index == _categoryBarIndex && first.itemLeadingEdge < 0);
+    if (_isBarSticky != isBarSticky) {
+      setState(() => _isBarSticky = isBarSticky);
     }
 
-    final categoryIndices = provider.getCategoryStartIndices();
-    String currentCategory = 'All';
-    categoryIndices.forEach((category, startIndex) {
-      if (firstVisibleIndex >= startIndex) {
-        currentCategory = category;
-      }
-    });
-
-    // Each CategoryBar centres its own selected chip once the provider
-    // reports the new category, so there is nothing to scroll from here.
+    final provider = context.read<HomeProvider>();
+    if (provider.isLoading) return;
+    // Follow the actual displayed row, including menus with interleaved categories.
+    final mealIndex = (first.index - _firstMealIndex) * 2;
+    final currentCategory =
+        mealIndex >= 0 && mealIndex < provider.meals.length
+            ? provider.meals[mealIndex].category
+            : 'All';
     if (provider.visibleCategory != currentCategory) {
       provider.setVisibleCategory(currentCategory);
     }
@@ -83,11 +91,9 @@ class _HomePageState extends State<HomePage> {
     }
 
     final provider = context.read<HomeProvider>();
-    final categoryIndices = provider.getCategoryStartIndices();
-    final targetIndex = categoryIndices[category] ?? 0;
-
+    if (!_itemScrollController.isAttached) return;
     _itemScrollController.scrollTo(
-      index: targetIndex,
+      index: _firstMealIndex,
       duration: const Duration(milliseconds: 500),
       curve: Curves.easeInOutCubic,
     );
@@ -115,10 +121,7 @@ class _HomePageState extends State<HomePage> {
           // Nothing to show and the load failed — offer a real way out.
           if (provider.hasBlockingError) {
             return _buildMessageScreen(
-              StateView.error(
-                error: provider.failure,
-                onRetry: provider.retry,
-              ),
+              StateView.error(error: provider.failure, onRetry: provider.retry),
             );
           }
 
@@ -148,6 +151,7 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         children: [
           const HomeHeader(),
+          const SearchBarWidget(),
           const SizedBox(height: 8),
           Expanded(child: stateView),
         ],
@@ -157,21 +161,26 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildMealList(HomeProvider provider) {
     final allMeals = provider.meals;
-    final itemCount = provider.isLoading ? 16 : allMeals.length + 6;
+    final itemCount =
+        provider.isLoading ? 14 : (allMeals.length + 1) ~/ 2 + _firstMealIndex;
 
     return SafeArea(
       child: Column(
         children: [
+          const HomeHeader(),
+          const SearchBarWidget(),
           // Cached meals are on screen but the refresh failed: inform the user
           // without blocking what they can already see.
           if (provider.isShowingStaleData)
             OfflineNotice(
-              message: provider.isOffline
-                  ? "You're offline — showing saved meals."
-                  : provider.failure!.message,
+              message:
+                  provider.isOffline
+                      ? "You're offline — showing saved meals."
+                      : provider.failure!.message,
               onRetry: provider.isRefreshing ? null : _onRefresh,
             ),
           Expanded(
+            key: const ValueKey('home-meal-list'),
             child: Stack(
               children: [
                 RefreshIndicator(
@@ -181,26 +190,30 @@ class _HomePageState extends State<HomePage> {
                     itemScrollController: _itemScrollController,
                     itemPositionsListener: _itemPositionsListener,
                     itemCount: itemCount,
+                    physics: const AlwaysScrollableScrollPhysics(),
                     itemBuilder: (context, index) {
-                      if (index == 0) return const HomeHeader();
-                      if (index == 1) return const SearchBarWidget();
-                      if (index == 2) return const SizedBox(height: 24);
-                      if (index == 3) {
+                      if (index == 0) return const SizedBox(height: 24);
+                      if (index == 1) {
                         final MealModel? featured =
-                        (!provider.isLoading && allMeals.isNotEmpty) ? allMeals.first : null;
+                            (!provider.isLoading && allMeals.isNotEmpty)
+                                ? allMeals.first
+                                : null;
                         return BannerWidget(
                           meal: featured,
-                          onOrderNow: featured == null
-                              ? null
-                              : () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => ProductDetailPage(meal: featured),
-                            ),
-                          ),
+                          onOrderNow:
+                              featured == null
+                                  ? null
+                                  : () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder:
+                                          (_) =>
+                                              ProductDetailPage(meal: featured),
+                                    ),
+                                  ),
                         );
                       }
-                      if (index == 4) return const SizedBox(height: 24);
-                      if (index == 5) {
+                      if (index == 2) return const SizedBox(height: 24);
+                      if (index == _categoryBarIndex) {
                         return CategoryBar(
                           categories: provider.categories,
                           selectedCategory: provider.visibleCategory,
@@ -208,7 +221,7 @@ class _HomePageState extends State<HomePage> {
                         );
                       }
 
-                      final rowIndex = index - 6;
+                      final rowIndex = index - _firstMealIndex;
                       final leftIndex = rowIndex * 2;
                       final rightIndex = leftIndex + 1;
 
@@ -233,9 +246,10 @@ class _HomePageState extends State<HomePage> {
                       }
 
                       final leftMeal = allMeals[leftIndex];
-                      final rightMeal = rightIndex < allMeals.length
-                          ? allMeals[rightIndex]
-                          : null;
+                      final rightMeal =
+                          rightIndex < allMeals.length
+                              ? allMeals[rightIndex]
+                              : null;
 
                       return Padding(
                         padding: const EdgeInsets.symmetric(
@@ -247,9 +261,10 @@ class _HomePageState extends State<HomePage> {
                             Expanded(child: MealCard(meal: leftMeal)),
                             const SizedBox(width: 16),
                             Expanded(
-                              child: rightMeal != null
-                                  ? MealCard(meal: rightMeal)
-                                  : const SizedBox(),
+                              child:
+                                  rightMeal != null
+                                      ? MealCard(meal: rightMeal)
+                                      : const SizedBox(),
                             ),
                           ],
                         ),
