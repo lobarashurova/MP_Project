@@ -57,6 +57,35 @@ void main() {
     expect(tester.widget<TextFormField>(addressField()).controller?.text, '');
   });
 
+  testWidgets('delivery fields use the appropriate keyboard and dismiss on tap',
+      (tester) async {
+    await pumpCheckout(tester);
+
+    final fields = find.byType(EditableText);
+    final address = fields.at(0);
+    final phone = fields.at(1);
+
+    expect(find.text('+998'), findsOneWidget);
+    await tester.tap(address);
+    await tester.pump();
+    expect(tester.widget<EditableText>(address).focusNode.hasFocus, isTrue);
+    expect(tester.widget<EditableText>(address).keyboardType,
+        TextInputType.streetAddress);
+
+    await tester.ensureVisible(phone);
+    await tester.tap(phone);
+    await tester.pump();
+    expect(tester.widget<EditableText>(phone).focusNode.hasFocus, isTrue);
+    expect(tester.widget<EditableText>(phone).keyboardType, TextInputType.number);
+
+    await tester.enterText(phone, '+998 (90) 123-45-67');
+    expect(tester.widget<EditableText>(phone).controller.text, '901234567');
+
+    await tester.tap(find.widgetWithText(AppBar, 'Checkout'));
+    await tester.pump();
+    expect(tester.widget<EditableText>(phone).focusNode.hasFocus, isFalse);
+  });
+
   testWidgets('the most recent saved address fills the form on open',
       (tester) async {
     await repo.save(const SavedAddress(
@@ -84,7 +113,8 @@ void main() {
       'Amir Temur 15, flat 9',
     );
     // The phone saved with it comes along, and so does the "using saved" note.
-    expect(find.text('+998905556677'), findsOneWidget);
+    expect(find.text('+998'), findsOneWidget);
+    expect(find.text('905556677'), findsOneWidget);
     expect(find.textContaining('Using your saved "Home"'), findsOneWidget);
     // Nothing to save, so the switch row stays out of the way.
     expect(find.text('Save this address'), findsNothing);
@@ -217,3 +247,5 @@ void main() {
     expect(await repo.load(), hasLength(2));
   });
 }
+
+
