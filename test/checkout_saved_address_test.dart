@@ -84,7 +84,7 @@ void main() {
       'Amir Temur 15, flat 9',
     );
     // The phone saved with it comes along, and so does the "using saved" note.
-    expect(find.text('+998905556677'), findsOneWidget);
+    expect(find.text('905556677'), findsOneWidget);
     expect(find.textContaining('Using your saved "Home"'), findsOneWidget);
     // Nothing to save, so the switch row stays out of the way.
     expect(find.text('Save this address'), findsNothing);
