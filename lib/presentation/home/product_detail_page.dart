@@ -1,10 +1,12 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:xurmo/core/constants/app_colors.dart';
 import 'package:xurmo/core/localization/app_strings.dart';
 import 'package:xurmo/core/utils/haptics.dart';
-import 'package:xurmo/data/models/meal_model.dart';
-import 'package:xurmo/presentation/basket/cart.dart';
 import 'package:xurmo/core/utils/money.dart';
+import 'package:xurmo/data/models/meal_model.dart';
+import 'package:xurmo/presentation/basket/basket_page.dart';
+import 'package:xurmo/presentation/basket/cart.dart';
 
 class ProductDetailPage extends StatefulWidget {
   final MealModel meal;
@@ -21,17 +23,47 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   void initState() {
     super.initState();
     _product = widget.meal;
+    Cart.instance.notifier.addListener(_onCartChanged);
+  }
+
+  @override
+  void dispose() {
+    Cart.instance.notifier.removeListener(_onCartChanged);
+    super.dispose();
+  }
+
+  void _onCartChanged() {
+    if (mounted) setState(() {});
   }
 
   void _addToCart() {
-    // Feedback is the haptic plus the basket badge incrementing, so there is
-    // no toast to dismiss when adding several items in a row.
     Haptics.success();
     Cart.instance.add(_product);
+    if (mounted) setState(() {});
+  }
+
+  void _increaseQuantity() {
+    Haptics.change();
+    Cart.instance.increaseQuantity(_product);
+    if (mounted) setState(() {});
+  }
+
+  void _decreaseQuantity() {
+    Haptics.change();
+    Cart.instance.decreaseQuantity(_product);
+    if (mounted) setState(() {});
+  }
+
+  void _goToBasket() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const BasketPage()),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final quantity = Cart.instance.getQuantity(_product.id);
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: CustomScrollView(
@@ -79,7 +111,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   Row(
                     children: [
                       Text(
-                      formatSum(_product.price),
+                        formatSum(_product.price),
                         style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w600,
@@ -91,7 +123,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   const SizedBox(height: 24),
                   Text(
                     context.tr('description'),
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
@@ -110,7 +142,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   const SizedBox(height: 24),
                   Text(
                     context.tr('ingredients_title'),
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
@@ -128,8 +160,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                               .map(
                                 (ingredient) => Chip(
                                   label: Text(ingredient),
-                                  backgroundColor:
-                                      AppColors.primarySoft,
+                                  backgroundColor: AppColors.primarySoft,
                                   labelStyle: const TextStyle(
                                     color: AppColors.primary,
                                   ),
@@ -192,34 +223,137 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           ),
         ],
       ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(20),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.shadow,
+                spreadRadius: 1,
+                blurRadius: 10,
+              )
+            ],
+          ),
+          child: quantity == 0
+              ? SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _addToCart,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: Text(
+                      context.tr('add_to_basket'),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.onPrimary,
+                      ),
+                    ),
+                  ),
+                )
+              : Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceAlt,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildStepButton(
+                            icon: CupertinoIcons.minus,
+                            onTap: _decreaseQuantity,
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Text(
+                              '$quantity',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          _buildStepButton(
+                            icon: CupertinoIcons.plus,
+                            onTap: _increaseQuantity,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _goToBasket,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primarySoft,
+                          foregroundColor: AppColors.primary,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        icon: const Icon(
+                          CupertinoIcons.bag_fill,
+                          color: AppColors.primary,
+                          size: 20,
+                        ),
+                        label: Text(
+                          context.tr('go_to_basket'),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStepButton({
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        width: 36,
+        height: 36,
         decoration: BoxDecoration(
           color: AppColors.surface,
+          borderRadius: BorderRadius.circular(10),
           boxShadow: [
             BoxShadow(
-              color: AppColors.shadow,
-              spreadRadius: 1,
-              blurRadius: 10,
-            )
+              color: AppColors.shadowSoft,
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
           ],
         ),
-        child: SizedBox(
-          width: double.infinity,
-          child: ElevatedButton(
-            onPressed: _addToCart,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Text(
-              context.tr('add_to_basket'),
-              style: TextStyle(fontSize: 18, color: AppColors.onPrimary),
-            ),
-          ),
+        child: Icon(
+          icon,
+          size: 18,
+          color: AppColors.textPrimary,
         ),
       ),
     );

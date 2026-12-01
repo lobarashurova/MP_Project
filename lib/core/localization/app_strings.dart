@@ -79,6 +79,7 @@ class AppStrings {
       'price_high_low': 'Price: high to low',
       'no_dishes': 'No dishes found',
       'add_to_basket': 'Add to Basket',
+      'go_to_basket': 'Basket',
       'cancel': 'Cancel',
       // Order status (keys match the OrderStatus enum names)
       'status_pending': 'Pending',
@@ -188,6 +189,7 @@ class AppStrings {
       'price_high_low': 'Цена: по убыванию',
       'no_dishes': 'Блюда не найдены',
       'add_to_basket': 'В корзину',
+      'go_to_basket': 'Корзина',
       'cancel': 'Отмена',
       'status_pending': 'Ожидает',
       'status_preparing': 'Готовится',
@@ -295,6 +297,7 @@ class AppStrings {
       'price_high_low': 'Narx: qimmatdan arzonga',
       'no_dishes': 'Taomlar topilmadi',
       'add_to_basket': "Savatga qo'shish",
+      'go_to_basket': "O'tish",
       'cancel': 'Bekor qilish',
       'status_pending': 'Kutilmoqda',
       'status_preparing': 'Tayyorlanmoqda',

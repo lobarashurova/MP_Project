@@ -32,6 +32,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.0+1] - 2026-12-01
+
+### Added
+- **Inline Quantity Controls on Product Detail:** Adding a meal turns the bottom bar into an in-place stepper (`−` count `+`), so portions can be adjusted without leaving the page or dismissing a modal.
+- **Direct Basket Button:** A quick action beside the stepper opens the basket in one tap, localized as `Basket` / `O'tish` / `Корзина`.
+
+### Changed
+- **Theme-Aware Product Detail Bar:** The bottom bar is styled from `AppColors` tokens (`primary`, `primarySoft`, `surfaceAlt`) so it reads correctly in both light and dark mode.
+
+### Fixed
+
+### Security
+
+---
+
 ## [1.0.0+1] - YYYY-MM-DD
 
 ### Added
@@ -58,6 +73,7 @@ Before tagging a new release, complete the following steps:
 5. **Tag & Publish:** Create a git tag matching the version (`git tag vX.Y.Z`) and paste the corresponding changelog section into the GitHub Release notes.
 
 <!-- Version Comparison Links (Update with your repository URL) -->
-[Unreleased]: https://github.com/<ORG_OR_USER>/<REPO_NAME>/compare/v1.0.0...HEAD
-[1.0.0+1]: https://github.com/<ORG_OR_USER>/<REPO_NAME>/releases/tag/v1.0.0
+[Unreleased]: https://github.com/lobarashurova/MP_Project/compare/v1.1.0...HEAD
+[1.1.0+1]: https://github.com/lobarashurova/MP_Project/compare/v1.0.0...v1.1.0
+[1.0.0+1]: https://github.com/lobarashurova/MP_Project/releases/tag/v1.0.0
 
