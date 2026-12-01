@@ -26,7 +26,6 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late ItemScrollController _itemScrollController;
   late ItemPositionsListener _itemPositionsListener;
-  late ScrollController _categoryScrollController;
   bool _isBarSticky = false;
 
   @override
@@ -34,29 +33,12 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _itemScrollController = ItemScrollController();
     _itemPositionsListener = ItemPositionsListener.create();
-    _categoryScrollController = ScrollController();
     _itemPositionsListener.itemPositions.addListener(_onScroll);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<HomeProvider>().loadMeals();
       context.read<FavoritesProvider>().loadFavorites();
     });
-  }
-
-  void _scrollCategoryBarTo(int index) {
-    if (!_categoryScrollController.hasClients) return;
-
-    const chipWidth = 120.0;
-    const spacing = 12.0;
-    const horizontalPadding = 16.0;
-    final screenWidth = MediaQuery.of(context).size.width;
-    final targetOffset = (index * (chipWidth + spacing)) - (screenWidth / 2) + (chipWidth / 2) + horizontalPadding;
-
-    _categoryScrollController.animateTo(
-      targetOffset.clamp(0.0, _categoryScrollController.position.maxScrollExtent),
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOut,
-    );
   }
 
   void _onScroll() {
@@ -83,12 +65,8 @@ class _HomePageState extends State<HomePage> {
       }
     });
 
-    final categories = provider.categories;
-    final index = categories.indexOf(currentCategory);
-    if (index != -1) {
-      _scrollCategoryBarTo(index);
-    }
-
+    // Each CategoryBar centres its own selected chip once the provider
+    // reports the new category, so there is nothing to scroll from here.
     if (provider.visibleCategory != currentCategory) {
       provider.setVisibleCategory(currentCategory);
     }
@@ -119,7 +97,6 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _itemPositionsListener.itemPositions.removeListener(_onScroll);
-    _categoryScrollController.dispose();
     super.dispose();
   }
 
@@ -227,7 +204,6 @@ class _HomePageState extends State<HomePage> {
                         return CategoryBar(
                           categories: provider.categories,
                           selectedCategory: provider.visibleCategory,
-                          scrollController: _categoryScrollController,
                           onCategoryTap: _scrollToCategory,
                         );
                       }
@@ -289,7 +265,6 @@ class _HomePageState extends State<HomePage> {
                     child: CategoryBar(
                       categories: provider.categories,
                       selectedCategory: provider.visibleCategory,
-                      scrollController: _categoryScrollController,
                       onCategoryTap: _scrollToCategory,
                     ),
                   ),

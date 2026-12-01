@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
@@ -89,10 +90,16 @@ class _ProfilePageState extends State<ProfilePage> {
           _loadOrderCount(uid);
         }
 
-        return Scaffold(
-          body: SafeArea(
-            bottom: false,
-            child: SingleChildScrollView(
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          // The header now sits behind the status bar, so its clock and
+          // icons have to switch to light to stay legible on the orange.
+          value: SystemUiOverlayStyle.light.copyWith(
+            statusBarColor: Colors.transparent,
+            statusBarBrightness: Brightness.dark,
+            statusBarIconBrightness: Brightness.light,
+          ),
+          child: Scaffold(
+            body: SingleChildScrollView(
               padding: const EdgeInsets.only(bottom: AppTheme.spaceXl),
               child: Column(
                 children: [
@@ -115,11 +122,16 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _buildHeader() {
+    // The page no longer sits inside a SafeArea, so the header absorbs the
+    // status bar itself: the gradient paints edge to edge and the inset is
+    // added to its own top padding instead of being carved out above it.
+    final statusBarHeight = MediaQuery.of(context).padding.top;
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppTheme.spaceLg,
-        AppTheme.spaceLg,
+        statusBarHeight + AppTheme.spaceLg,
         AppTheme.spaceLg,
         AppTheme.spaceXl,
       ),
@@ -419,75 +431,94 @@ class _ProfilePageState extends State<ProfilePage> {
     ]);
   }
 
+  /// Shown as a short label on the left of each language row, so the list
+  /// reads at a glance instead of being three lines of similar text.
+  static const Map<String, String> _languageTags = {
+    'en': 'EN',
+    'ru': 'RU',
+    'uz': 'UZ',
+  };
+
+  /// The language written in its own language, as a second line. Keeps the
+  /// row useful to someone who cannot read the currently selected language.
+  static const Map<String, String> _languageNative = {
+    'en': 'English',
+    'ru': 'Russian',
+    'uz': 'Uzbek',
+  };
+
   void _showLanguageSheet() {
     final settings = context.read<SettingsProvider>();
     showModalBottomSheet(
       context: context,
-      builder:
-          (ctx) => SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    AppStrings.of(context, 'choose_language'),
-                    style: AppTextStyles.heading3,
-                  ),
-                ),
-                for (final entry in SettingsProvider.languages.entries)
-                  ListTile(
-                    title: Text(entry.value),
-                    trailing:
-                        settings.locale.languageCode == entry.key
-                            ? const Icon(Icons.check, color: AppColors.primary)
-                            : null,
-                    onTap: () {
-                      settings.setLocale(Locale(entry.key));
-                      Navigator.pop(ctx);
-                    },
-                  ),
-              ],
+      backgroundColor: Colors.transparent,
+      // The app theme turns a drag handle on for every sheet. This one paints
+      // its own inside the rounded card, and the themed one would render on
+      // the transparent wrapper above it — two handles, one floating loose.
+      showDragHandle: false,
+      // The rows are short, but isScrollControlled keeps the sheet honest on
+      // small screens and with the large font-size setting.
+      isScrollControlled: true,
+      builder: (ctx) => _OptionSheet(
+        title: AppStrings.of(ctx, 'choose_language'),
+        children: [
+          for (final entry in SettingsProvider.languages.entries)
+            _OptionTile(
+              leading: _languageTags[entry.key] ?? entry.key.toUpperCase(),
+              title: entry.value,
+              subtitle: _languageNative[entry.key],
+              selected: settings.locale.languageCode == entry.key,
+              onTap: () {
+                Haptics.selection();
+                settings.setLocale(Locale(entry.key));
+                Navigator.pop(ctx);
+              },
             ),
-          ),
+        ],
+      ),
     );
   }
+
+  /// Letter sizes double as the row badge for the font-size options.
+  static const Map<AppFontSize, String> _fontTags = {
+    AppFontSize.small: 'A',
+    AppFontSize.medium: 'A',
+    AppFontSize.large: 'A',
+  };
 
   void _showFontSheet() {
     final settings = context.read<SettingsProvider>();
     showModalBottomSheet(
       context: context,
+      backgroundColor: Colors.transparent,
+      // The app theme turns a drag handle on for every sheet. This one paints
+      // its own inside the rounded card, and the themed one would render on
+      // the transparent wrapper above it — two handles, one floating loose.
+      showDragHandle: false,
+      isScrollControlled: true,
       builder: (ctx) {
         final options = {
           AppFontSize.small: AppStrings.of(ctx, 'small'),
           AppFontSize.medium: AppStrings.of(ctx, 'medium'),
           AppFontSize.large: AppStrings.of(ctx, 'large'),
         };
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  AppStrings.of(ctx, 'choose_font_size'),
-                  style: AppTextStyles.heading3,
-                ),
+        // Same sheet shell as the language picker, so the two settings rows
+        // open into something that looks like one control rather than two.
+        return _OptionSheet(
+          title: AppStrings.of(ctx, 'choose_font_size'),
+          children: [
+            for (final entry in options.entries)
+              _OptionTile(
+                leading: _fontTags[entry.key] ?? 'A',
+                title: entry.value,
+                selected: settings.fontSize == entry.key,
+                onTap: () {
+                  Haptics.selection();
+                  settings.setFontSize(entry.key);
+                  Navigator.pop(ctx);
+                },
               ),
-              for (final entry in options.entries)
-                ListTile(
-                  title: Text(entry.value),
-                  trailing:
-                      settings.fontSize == entry.key
-                          ? const Icon(Icons.check, color: AppColors.primary)
-                          : null,
-                  onTap: () {
-                    settings.setFontSize(entry.key);
-                    Navigator.pop(ctx);
-                  },
-                ),
-            ],
-          ),
+          ],
         );
       },
     );
@@ -660,6 +691,190 @@ class _RowIcon extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
       ),
       child: Icon(icon, size: 18, color: AppColors.iconPrimary),
+    );
+  }
+}
+
+/// The shell every settings picker opens into: a rounded, floating sheet with
+/// a drag handle and a title, sized to its content.
+///
+/// `showModalBottomSheet` is given `backgroundColor: Colors.transparent` by
+/// the callers so this can paint its own rounded surface — otherwise the
+/// default square sheet shows through behind the rounded corners.
+class _OptionSheet extends StatelessWidget {
+  final String title;
+  final List<Widget> children;
+
+  const _OptionSheet({required this.title, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.spaceSm,
+          0,
+          AppTheme.spaceSm,
+          AppTheme.spaceSm,
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppTheme.radiusLarge + 4),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.shadowStrong,
+                blurRadius: 24,
+                offset: const Offset(0, -2),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Grab handle. Purely an affordance — the sheet is dismissible
+              // by drag anywhere, this just says so.
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(
+                    top: AppTheme.spaceSm + 4,
+                    bottom: AppTheme.spaceMd,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppTheme.spaceLg,
+                  0,
+                  AppTheme.spaceLg,
+                  AppTheme.spaceMd,
+                ),
+                child: Text(title, style: AppTextStyles.heading3),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppTheme.spaceSm + 4,
+                  0,
+                  AppTheme.spaceSm + 4,
+                  AppTheme.spaceSm + 4,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: children,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One selectable row inside an [_OptionSheet].
+///
+/// The selected row is tinted and outlined rather than only carrying a tick,
+/// so the current choice is readable without hunting for a small glyph.
+class _OptionTile extends StatelessWidget {
+  final String leading;
+  final String title;
+  final String? subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _OptionTile({
+    required this.leading,
+    required this.title,
+    required this.selected,
+    required this.onTap,
+    this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppTheme.spaceSm),
+      child: Material(
+        color: selected ? AppColors.primarySoft : AppColors.surfaceAlt,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTheme.spaceMd,
+              vertical: AppTheme.spaceSm + 4,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
+              border: Border.all(
+                color: selected ? AppColors.primary : Colors.transparent,
+                width: 1.5,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: selected ? AppColors.primary : AppColors.surface,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
+                  ),
+                  child: Text(
+                    leading,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: selected
+                          ? AppColors.onPrimary
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppTheme.spaceMd),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        style: AppTextStyles.bodyLarge.copyWith(
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w500,
+                          color: selected
+                              ? AppColors.primary
+                              : AppColors.textPrimary,
+                        ),
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(subtitle!, style: AppTextStyles.subtitleSmall),
+                      ],
+                    ],
+                  ),
+                ),
+                if (selected)
+                  const Icon(
+                    CupertinoIcons.checkmark_alt_circle_fill,
+                    color: AppColors.primary,
+                    size: 22,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

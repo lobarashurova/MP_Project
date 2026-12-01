@@ -40,8 +40,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **Theme-Aware Product Detail Bar:** The bottom bar is styled from `AppColors` tokens (`primary`, `primarySoft`, `surfaceAlt`) so it reads correctly in both light and dark mode.
+- **Full-Bleed Profile Header:** The profile header absorbs the status bar instead of leaving a white band above it, switching the status bar icons to light so they stay legible on the brand gradient.
+- **Reworked Settings Pickers:** Language and font size open into one shared sheet — a floating rounded card with a drag handle, tinted rows carrying the current selection, and selection haptics. Each language row shows its code, its name in its own language, and its English name.
+- **Self-Contained Category Bar:** `CategoryBar` owns its scroll controller rather than receiving one, so the inline and sticky copies on the home page no longer share a controller and trip Flutter's "attached to multiple scroll views" assertion.
 
 ### Fixed
+- **Home Screen Scroll Jump:** The meal list no longer scrolls itself on load, which had dragged the greeting and avatar off the top of the screen. `CategoryBar` centred its selected chip with `Scrollable.ensureVisible`, which scrolls every enclosing scrollable — including the vertical list the bar sits in — so it now centres through its own `ScrollPosition`.
+- **Duplicate Sheet Drag Handles:** The settings sheets showed two handles, one floating loose above the card, because `bottomSheetTheme` enables a handle globally while these sheets paint their own on a transparent wrapper.
 
 ### Security
 

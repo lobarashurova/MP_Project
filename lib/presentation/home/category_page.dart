@@ -21,7 +21,6 @@ class CategoryPage extends StatefulWidget {
 
 class _CategoryPageState extends State<CategoryPage> {
   late String _category;
-  final _barScroll = ScrollController();
   final _searchController = TextEditingController();
   String _query = '';
   _Sort _sort = _Sort.none;
@@ -34,7 +33,6 @@ class _CategoryPageState extends State<CategoryPage> {
 
   @override
   void dispose() {
-    _barScroll.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -99,7 +97,6 @@ class _CategoryPageState extends State<CategoryPage> {
               CategoryBar(
                 categories: provider.categories,
                 selectedCategory: _category,
-                scrollController: _barScroll,
                 onCategoryTap: (c) => setState(() => _category = c),
               ),
               Padding(
