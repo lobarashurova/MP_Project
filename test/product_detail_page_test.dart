@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -73,19 +74,23 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
 
-    testWidgets('should keep counting up when Add to Basket is tapped twice',
+    testWidgets('should keep counting up when plus button is tapped',
         (WidgetTester tester) async {
       await tester.pumpWidget(MaterialApp(
         home: ProductDetailPage(meal: testMeal),
       ));
 
-      final addButton = find.widgetWithText(ElevatedButton, 'Add to Basket');
-      await tester.tap(addButton);
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Add to Basket'));
       await tester.pumpAndSettle();
-      await tester.tap(addButton);
+
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('Basket'), findsOneWidget);
+
+      await tester.tap(find.byIcon(CupertinoIcons.plus));
       await tester.pumpAndSettle();
 
       expect(Cart.instance.getQuantity(testMeal.id), 2);
+      expect(find.text('2'), findsOneWidget);
     });
   });
 }
