@@ -11,7 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [Unreleased]
-
+- Keep the home header and search bar visible while browsing meals.
+- Fix unexpected scroll jumps and unstable category highlighting.
+- Preserve scroll position when the offline notice changes.
 ### Added
 - 
 
