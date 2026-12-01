@@ -117,6 +117,9 @@ class AppStrings {
       'label_work': 'Work',
       'label_other': 'Other',
       'phone_hint': 'Enter your phone number',
+      'checkout_address_hint': 'Street, house number, apartment',
+      'checkout_address_required': 'Enter a delivery address',
+      'checkout_phone_invalid': 'Enter 9 digits after +998',
       'notes_hint': 'e.g., Ring doorbell, leave at door',
     },
     'ru': {
@@ -226,6 +229,9 @@ class AppStrings {
       'label_work': 'Работа',
       'label_other': 'Другое',
       'phone_hint': 'Введите номер телефона',
+      'checkout_address_hint': 'Улица, номер дома, квартира',
+      'checkout_address_required': 'Введите адрес доставки',
+      'checkout_phone_invalid': 'Введите 9 цифр после +998',
       'notes_hint': 'Напр.: позвоните в дверь, оставьте у двери',
     },
     'uz': {
@@ -334,6 +340,9 @@ class AppStrings {
       'label_work': 'Ish',
       'label_other': 'Boshqa',
       'phone_hint': 'Telefon raqamingizni kiriting',
+      'checkout_address_hint': 'Ko‘cha, uy raqami, xonadon',
+      'checkout_address_required': 'Yetkazib berish manzilini kiriting',
+      'checkout_phone_invalid': '+998 dan keyin 9 ta raqam kiriting',
       'notes_hint': 'Masalan: eshik qoʻngʻirogʻini bosing',
       'logout_confirm': 'Chiqishni xohlaysizmi?',
     },
@@ -368,3 +377,5 @@ extension AppStringsX on BuildContext {
     return AppStrings.table[code]?[key] ?? AppStrings.table['en']![key] ?? key;
   }
 }
+
+
