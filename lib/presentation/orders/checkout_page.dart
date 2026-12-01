@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:xurmo/core/errors/app_exception.dart';
@@ -35,6 +36,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
   final _addressController = TextEditingController();
   final _phoneController = TextEditingController();
   final _notesController = TextEditingController();
+  static const _phonePrefix = '+$defaultCountryCode';
+  static const _localPhoneLength = 9;
+  static final _fullUzbekPhone = RegExp(r'^\+?998([0-9]{9})$');
+
+  String get _deliveryPhone => '$_phonePrefix${_phoneController.text}';
+
   bool _isLoading = false;
 
   /// The point chosen on the map, if any. The address text stays editable so
@@ -91,8 +98,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
       _saveAddress = false;
       _saveSwitchTouched = false;
       _saveLabel = address.label;
-      if (address.phone.isNotEmpty && _phoneController.text.trim().isEmpty) {
-        _phoneController.text = address.phone;
+      if (_phoneController.text.isEmpty) {
+        final phone = normalizePhone(address.phone);
+        final localNumber = _fullUzbekPhone.firstMatch(phone ?? '')?.group(1);
+        if (localNumber != null) _phoneController.text = localNumber;
       }
     });
   }
@@ -142,7 +151,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       address: address,
       latitude: _location?.latitude,
       longitude: _location?.longitude,
-      phone: _phoneController.text.trim(),
+      phone: _deliveryPhone,
       lastUsedAt: now,
     ));
     if (!mounted) return;
@@ -203,6 +212,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       Haptics.warning();
       return;
     }
+    FocusScope.of(context).unfocus();
     Haptics.tap();
 
     setState(() => _isLoading = true);
@@ -249,7 +259,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         'address': _addressController.text,
         if (_location != null)
           'location': GeoPoint(_location!.latitude, _location!.longitude),
-        'phone': _phoneController.text,
+        'phone': _deliveryPhone,
         'notes': _notesController.text,
         'status': 'pending',
         'createdAt': FieldValue.serverTimestamp(),
@@ -322,6 +332,36 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
+  void _dismissKeyboard(PointerDownEvent event) {
+    FocusScope.of(context).unfocus();
+  }
+
+  InputDecoration _deliveryInputDecoration({
+    required String hint,
+    required Widget icon,
+  }) {
+    OutlineInputBorder border(Color color, {double width = 1}) {
+      return OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: color, width: width),
+      );
+    }
+
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: AppColors.textSecondary),
+      prefixIcon: icon,
+      filled: true,
+      fillColor: AppColors.surface,
+      border: border(AppColors.border),
+      enabledBorder: border(AppColors.border),
+      focusedBorder: border(AppColors.primary, width: 2),
+      errorBorder: border(AppColors.error),
+      focusedErrorBorder: border(AppColors.error, width: 2),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cart = Cart.instance;
@@ -347,6 +387,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
               onAction: () => Navigator.pop(context),
             )
           : SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.all(24),
         child: Form(
           key: _formKey,
@@ -417,37 +458,20 @@ class _CheckoutPageState extends State<CheckoutPage> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _addressController,
-                decoration: InputDecoration(
-                  hintText: 'Or type your address, apartment, entrance',
-                  hintStyle: TextStyle(color: AppColors.textSecondary),
-                  prefixIcon: const Icon(CupertinoIcons.location_solid),
-                  filled: true,
-                  fillColor: AppColors.surface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: AppColors.border, width: 1),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: AppColors.border, width: 1),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.primary, width: 2),
-                  ),
-                  errorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.error, width: 1),
-                  ),
-                  focusedErrorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.error, width: 2),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                keyboardType: TextInputType.streetAddress,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.fullStreetAddress],
+                onTapOutside: _dismissKeyboard,
+                decoration: _deliveryInputDecoration(
+                  hint: context.tr('checkout_address_hint'),
+                  icon: const Icon(CupertinoIcons.location_solid),
                 ),
                 maxLines: 3,
                 onChanged: _onAddressChanged,
-                validator: (v) => v?.trim().isEmpty ?? true ? 'Address is required' : null,
+                validator: (value) => (value ?? '').trim().isEmpty
+                    ? context.tr('checkout_address_required')
+                    : null,
               ),
               if (_selectedSavedId != null) ...[
                 const SizedBox(height: AppTheme.spaceSm),
@@ -487,36 +511,40 @@ class _CheckoutPageState extends State<CheckoutPage> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _phoneController,
-                keyboardType: TextInputType.phone,
-                decoration: InputDecoration(
-                  hintText: context.tr('phone_hint'),
-                  hintStyle: TextStyle(color: AppColors.textSecondary),
-                  prefixIcon: const Icon(CupertinoIcons.phone_fill),
-                  filled: true,
-                  fillColor: AppColors.surface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: AppColors.border, width: 1),
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.telephoneNumberNational],
+                onTapOutside: _dismissKeyboard,
+                inputFormatters: [
+                  TextInputFormatter.withFunction((oldValue, newValue) {
+                    final compact = newValue.text.replaceAll(RegExp(r'[\s()-]'), '');
+                    final localNumber = _fullUzbekPhone.firstMatch(compact)?.group(1);
+                    if (localNumber == null) return newValue;
+                    return TextEditingValue(
+                      text: localNumber,
+                      selection: TextSelection.collapsed(offset: localNumber.length),
+                    );
+                  }),
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(_localPhoneLength),
+                ],
+                decoration: _deliveryInputDecoration(
+                  hint: '90 123 45 67',
+                  icon: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 12, end: 8),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(CupertinoIcons.phone_fill),
+                        const SizedBox(width: 8),
+                        Text(_phonePrefix, style: Theme.of(context).textTheme.bodyLarge),
+                      ],
+                    ),
                   ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: AppColors.border, width: 1),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.primary, width: 2),
-                  ),
-                  errorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.error, width: 1),
-                  ),
-                  focusedErrorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.error, width: 2),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 ),
-                validator: (v) => v?.isEmpty ?? true ? 'Phone number is required' : null,
+                validator: (value) => value?.length == _localPhoneLength
+                    ? null
+                    : context.tr('checkout_phone_invalid'),
               ),
               const SizedBox(height: 20),
 
@@ -524,25 +552,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _notesController,
-                decoration: InputDecoration(
-                  hintText: context.tr('notes_hint'),
-                  hintStyle: TextStyle(color: AppColors.textSecondary),
-                  prefixIcon: const Icon(CupertinoIcons.doc_text),
-                  filled: true,
-                  fillColor: AppColors.surface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: AppColors.border, width: 1),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: AppColors.border, width: 1),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.primary, width: 2),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                keyboardType: TextInputType.multiline,
+                textCapitalization: TextCapitalization.sentences,
+                onTapOutside: _dismissKeyboard,
+                decoration: _deliveryInputDecoration(
+                  hint: context.tr('notes_hint'),
+                  icon: const Icon(CupertinoIcons.doc_text),
                 ),
                 maxLines: 2,
               ),
@@ -600,3 +615,5 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 }
+
+
